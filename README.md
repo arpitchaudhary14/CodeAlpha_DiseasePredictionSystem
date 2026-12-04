@@ -82,4 +82,4 @@ Open your browser and navigate to `http://127.0.0.1:8000/`.
 **MediSense is designed for educational, informational, and preliminary analytical purposes only.** The AI predictions and models do not constitute professional medical advice, diagnosis, or treatment. Always seek the advice of your physician or other qualified health provider with any questions you may have regarding a medical condition.
 
 ---
-© 2026 MediSense AI. Powered by ResoNate. A [CodeAlpha](https://www.codealpha.tech) Internship Project.
+© 2026 MediSense AI. Powered by **[ResoNate](https://resonate-ai-vva8.onrender.com/)**. All Rights Reserved.
