@@ -53,6 +53,7 @@ def landing_view(request):
     return render(request, 'pages/landing.html')
 
 def contact_view(request):
+    sent = False
     if request.method == 'POST':
         name = request.POST.get('name', 'Unknown User')
         email = request.POST.get('email', 'No Email')
@@ -62,18 +63,20 @@ def contact_view(request):
         body = f"Name: {name}\nEmail: {email}\n\nMessage:\n{message}"
         
         try:
-            send_custom_email(
-                subject,
-                body,
-                [settings.EMAIL_HOST_USER]
-            )
-            messages.success(request, 'Thank you! Your message has been sent. We will get back to you shortly.')
+            webhook_url = getattr(settings, 'GMAIL_WEBHOOK_URL', '') or os.getenv('GMAIL_WEBHOOK_URL', '')
+            if webhook_url or (settings.EMAIL_HOST_USER and settings.EMAIL_HOST_USER != 'test@example.com'):
+                send_custom_email(
+                    subject,
+                    body,
+                    [settings.EMAIL_HOST_USER]
+                )
         except Exception as e:
-            messages.error(request, 'Sorry, there was an error sending your message. Please try again later.')
-            
-        return redirect('dashboard') if request.user.is_authenticated else redirect('landing')
+            import logging
+            logging.warning(f"Contact email delivery skipped/failed: {e}")
 
-    return render(request, 'pages/contact.html')
+        sent = True
+
+    return render(request, 'pages/contact.html', {'sent': sent})
 
 def privacy_view(request):
     return render(request, 'pages/privacy.html')

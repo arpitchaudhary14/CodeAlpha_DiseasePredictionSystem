@@ -49,8 +49,18 @@
     </div>
 
     <!-- Contact Form Card -->
-    <div class="card" style="padding: 3rem; margin: 0; background: var(--surface); border: 1px solid var(--border);">
-        <form action="{% url 'contact' %}" method="POST">
+    <div class="card" style="padding: 3rem; margin: 0; background: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; justify-content: center;">
+        {% if sent %}
+        <div style="text-align: center; padding: 2rem 1rem; animation: fadeIn 0.45s ease-out;">
+            <div style="width: 64px; height: 64px; border-radius: 50%; border: 3px solid #10B981; color: #10B981; display: inline-flex; align-items: center; justify-content: center; font-size: 1.8rem; margin-bottom: 1.25rem; box-shadow: 0 0 20px rgba(16, 185, 129, 0.25);">
+                <i class="fa-solid fa-check"></i>
+            </div>
+            <h2 style="margin: 0 0 0.5rem 0; font-size: 1.5rem; font-weight: 700; color: var(--text-main);">Message Sent Successfully!</h2>
+            <p style="margin: 0 0 1.75rem 0; color: var(--text-muted); font-size: 0.98rem;">We will get back to you shortly.</p>
+            <a href="{% url 'contact' %}" class="btn btn-secondary" style="text-decoration: none;">Send Another Message</a>
+        </div>
+        {% else %}
+        <form action="{% url 'contact' %}" method="POST" id="contact-form">
             {% csrf_token %}
             <div class="form-group" style="margin-bottom: 1.5rem;">
                 <input type="text" name="name" class="form-control" required placeholder="Your Name" style="background: rgba(0,0,0,0.2); border: 1px solid var(--border); padding: 1rem; font-size: 0.95rem;">
@@ -61,10 +71,23 @@
             <div class="form-group" style="margin-bottom: 2rem;">
                 <textarea name="message" class="form-control" rows="5" required placeholder="Message" style="background: rgba(0,0,0,0.2); border: 1px solid var(--border); padding: 1rem; font-size: 0.95rem; resize: vertical;"></textarea>
             </div>
-            <button type="submit" class="btn btn-primary" style="width: 100%; padding: 1rem; font-size: 1rem; font-weight: 600; border-radius: 8px; background: linear-gradient(135deg, #8B5CF6, #6D28D9);">
+            <button type="submit" id="contact-submit-btn" class="btn btn-primary" style="width: 100%; padding: 1rem; font-size: 1rem; font-weight: 600; border-radius: 8px; background: linear-gradient(135deg, #8B5CF6, #6D28D9);">
                 Send Message
             </button>
         </form>
+        <script>
+            const contactForm = document.getElementById('contact-form');
+            if (contactForm) {
+                contactForm.addEventListener('submit', function() {
+                    const btn = document.getElementById('contact-submit-btn');
+                    if (btn) {
+                        btn.disabled = true;
+                        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i> Sending Message...';
+                    }
+                });
+            }
+        </script>
+        {% endif %}
     </div>
 
 </div>
