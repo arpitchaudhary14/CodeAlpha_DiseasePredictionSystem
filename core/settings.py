@@ -82,19 +82,28 @@ WSGI_APPLICATION = 'core.wsgi.application'
 # Database
 # Uses PostgreSQL on production (Render/Supabase) via DATABASE_URL env variable.
 # Falls back to SQLite for local development.
-DATABASE_URL = os.getenv('DATABASE_URL')
+DATABASE_URL = os.getenv('DATABASE_URL', '').strip()
 
 if DATABASE_URL:
     import urllib.parse
     parsed = urllib.parse.urlparse(DATABASE_URL)
+    query_params = urllib.parse.parse_qs(parsed.query)
+    db_options = {}
+    if 'sslmode' in query_params:
+        db_options['sslmode'] = query_params['sslmode'][0]
+    elif parsed.hostname and parsed.hostname.endswith('.render.com'):
+        db_options['sslmode'] = 'require'
+
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
-            'NAME': parsed.path[1:],
-            'USER': parsed.username,
-            'PASSWORD': parsed.password,
+            'NAME': urllib.parse.unquote(parsed.path.lstrip('/')),
+            'USER': urllib.parse.unquote(parsed.username or ''),
+            'PASSWORD': urllib.parse.unquote(parsed.password or ''),
             'HOST': parsed.hostname,
-            'PORT': parsed.port,
+            'PORT': parsed.port or 5432,
+            'CONN_MAX_AGE': 600,
+            'OPTIONS': db_options,
         }
     }
 else:
@@ -144,8 +153,15 @@ STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'medical_prediction' / 'static']
 
-# Enable WhiteNoise compression and caching support
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+# Enable WhiteNoise compression and caching support (Django 4.2+ / 5+ / 6+)
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
 
 # --- Authentication Settings ---
 LOGIN_URL = 'login'
@@ -169,3 +185,28 @@ DEFAULT_FROM_EMAIL = f"MediSense via ResoNate <{EMAIL_HOST_USER}>"
 # --- Media Files (For Avatars) ---
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Log errors and tracebacks to console so they appear in Render Logs when DEBUG=False
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+        },
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console'],
+            'level': 'ERROR',
+        },
+        'django.request': {
+            'handlers': ['console'],
+            'level': 'ERROR',
+            'propagate': False,
+        },
+    },
+}
