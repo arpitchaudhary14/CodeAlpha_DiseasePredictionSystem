@@ -19,10 +19,10 @@
 
 <div class="grid-2">
     <!-- Form Card -->
-    <div class="card" style="animation: fadeIn 0.5s ease-out; border-color: rgba(168, 85, 247, 0.3);">
+    <div class="card" style="animation: fadeIn 0.5s ease-out; border-color: rgba(168, 85, 247, 0.3); margin-bottom: 0;">
         <h2 style="margin-top: 0; margin-bottom: 1.5rem; font-size: 1.3rem;">Ask Your Question</h2>
         
-        <form method="POST">
+        <form method="POST" id="assistant-form">
             {% csrf_token %}
             
             {% for field in form %}
@@ -37,29 +37,66 @@
             </div>
             {% endfor %}
             
-            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem; background: linear-gradient(135deg, #a855f7, #6b21a8); box-shadow: 0 4px 14px rgba(168,85,247,0.4);">
+            <button type="submit" id="assistant-submit-btn" class="btn btn-primary" style="width: 100%; margin-top: 1rem; background: linear-gradient(135deg, #a855f7, #6b21a8); box-shadow: 0 4px 14px rgba(168,85,247,0.4);">
                 <i class="fa-solid fa-paper-plane" style="margin-right: 0.5rem;"></i> Ask Assistant
             </button>
+            <p style="text-align: center; font-size: 0.8rem; color: var(--text-muted); margin-top: 1rem; margin-bottom: 0;">
+                <i class="fa-solid fa-shield-halved" style="color: #a855f7; margin-right: 0.3rem;"></i> Powered by MediSense Smart AI Model.
+            </p>
         </form>
     </div>
 
     <!-- Results Card -->
-    <div class="card" style="animation: fadeIn 0.6s ease-out;">
+    <div class="card" style="animation: fadeIn 0.6s ease-out; margin-bottom: 0; display: flex; flex-direction: column;">
         <h2 style="margin-top: 0; margin-bottom: 1.5rem; font-size: 1.3rem;">
             <i class="fa-solid fa-robot" style="color: var(--primary); margin-right: 0.5rem;"></i> AI Response
         </h2>
+
+        <div id="assistant-thinking-panel" style="display: none; flex-grow: 1; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 3rem 1.5rem; color: var(--text-muted); background: rgba(168, 85, 247, 0.06); border: 1px solid rgba(168, 85, 247, 0.3); border-radius: var(--radius-md);">
+            <i class="fa-solid fa-spinner fa-spin" style="font-size: 2.5rem; color: #a855f7; margin-bottom: 1rem;"></i>
+            <h4 style="margin: 0 0 0.5rem 0; color: var(--text-main);">MediSense Health Assistant is thinking...</h4>
+            <p style="margin: 0; font-size: 0.92rem; max-width: 320px;">Reviewing your question and recent prediction history to prepare clear guidance.</p>
+        </div>
         
+        <div id="assistant-result-panel" style="display: flex; flex-direction: column; flex-grow: 1;">
         {% if result %}
-            <div style="background: rgba(0,0,0,0.2); padding: 1.5rem; border-radius: var(--radius-md); border: 1px solid var(--border); line-height: 1.7;">
+            <div style="background: rgba(0,0,0,0.2); padding: 1.5rem; border-radius: var(--radius-md); border: 1px solid var(--border); line-height: 1.7;" class="ai-response-content">
                 {{ result|safe }}
             </div>
+            <style>
+                .ai-response-content h3 { color: var(--primary); margin-top: 1.4rem; margin-bottom: 0.5rem; font-size: 1.08rem; }
+                .ai-response-content h3:first-child { margin-top: 0; }
+                .ai-response-content ul { padding-left: 1.5rem; margin-bottom: 1rem; }
+                .ai-response-content li { margin-bottom: 0.4rem; }
+                .ai-response-content blockquote { border-left: 4px solid var(--warning); background: rgba(245, 158, 11, 0.1); padding: 0.9rem 1rem; margin: 0 0 1.25rem 0; border-radius: 4px; }
+                .ai-response-content p { margin-bottom: 0.9rem; }
+                .ai-response-content hr { border: none; border-top: 1px solid var(--border); margin: 1.25rem 0; }
+            </style>
         {% else %}
-            <div style="text-align: center; padding: 3rem 1rem; color: var(--text-muted);">
-                <i class="fa-solid fa-comment-dots" style="font-size: 3rem; margin-bottom: 1rem; opacity: 0.3;"></i>
-                <p>Type your question on the left and our AI Assistant will respond here.</p>
-                <p style="font-size: 0.85rem; opacity: 0.7;">Note: The assistant will review your recent prediction history to provide tailored context.</p>
+            <div style="flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 3rem 1rem; color: var(--text-muted); border: 1px dashed var(--border); border-radius: var(--radius-md);">
+                <i class="fa-solid fa-comment-dots" style="font-size: 3rem; margin-bottom: 1rem; opacity: 0.4; color: #a855f7;"></i>
+                <p style="margin: 0 0 0.5rem 0;">Type your question on the left and MediSense Health Assistant will respond here.</p>
+                <p style="font-size: 0.85rem; opacity: 0.75; margin: 0;">Note: The assistant reviews your recent prediction history to provide tailored context.</p>
             </div>
         {% endif %}
+        </div>
     </div>
 </div>
+
+<script>
+    const assistantForm = document.getElementById('assistant-form');
+    if (assistantForm) {
+        assistantForm.addEventListener('submit', function() {
+            const btn = document.getElementById('assistant-submit-btn');
+            const thinking = document.getElementById('assistant-thinking-panel');
+            const resultPanel = document.getElementById('assistant-result-panel');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i> Health Assistant is thinking...';
+            }
+            if (resultPanel) resultPanel.style.display = 'none';
+            if (thinking) thinking.style.display = 'flex';
+        });
+    }
+</script>
 {% endblock %}

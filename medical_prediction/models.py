@@ -25,6 +25,28 @@ class PredictionHistory(models.Model):
         ordering = ['-created_at']
         verbose_name_plural = "Prediction Histories"
 
+    @property
+    def probability_percent(self):
+        """Return probability/confidence scaled to 0-100 rounded to 2 decimals."""
+        val = self.probability * 100 if self.probability <= 1.0 else self.probability
+        return round(val, 2)
+
+    @property
+    def is_high_risk(self):
+        lbl = (self.label or '').strip().lower()
+        return lbl in {'positive', 'high risk', 'moderate risk', 'severe disease', 'malignant'} or lbl.startswith(('elevated', 'high', 'moderate', 'severe', 'malignant'))
+
+    @property
+    def display_label(self):
+        mapping = {
+            'Negative': 'Low Risk (No Signs)',
+            'Positive': 'Elevated Risk',
+            'Benign': 'Benign (Non-Cancerous)',
+            'Malignant': 'Malignant (High Risk)',
+            'No Disease': 'Low Risk (No Signs)',
+        }
+        return mapping.get(self.label, self.label)
+
     def __str__(self):
         username = self.user.username if self.user else "Anonymous"
         return f"{username} - {self.disease.capitalize()} Prediction ({self.label})"

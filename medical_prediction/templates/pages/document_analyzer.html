@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Document Intelligence - MediSense{% endblock %}
+{% block title %}{{ title }} - MediSense{% endblock %}
 
 {% block content %}
 <div class="dashboard-header" style="margin-bottom: 2rem;">
@@ -16,7 +16,7 @@
     <div class="card" style="margin-bottom: 0;">
         <h3 class="card-title" style="margin-bottom: 1.5rem;">Upload Document</h3>
         
-        <form method="POST" enctype="multipart/form-data">
+        <form method="POST" enctype="multipart/form-data" id="doc-upload-form">
             {% csrf_token %}
             
             {% if form.non_field_errors %}
@@ -30,27 +30,53 @@
                     <label for="{{ field.id_for_label }}" style="display: block; font-weight: 500; margin-bottom: 0.5rem; color: var(--text-main);">{{ field.label }}</label>
                     
                     {% if field.name == 'document_file' %}
-                        <!-- Custom File Upload Styling -->
-                        <div style="border: 2px dashed var(--border); border-radius: var(--radius-md); padding: 2rem; text-align: center; background: var(--surface-hover); transition: all 0.3s ease; position: relative;" onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor='var(--border)'">
-                            <i class="fa-solid fa-cloud-arrow-up" style="font-size: 2.5rem; color: var(--primary); margin-bottom: 1rem;"></i>
-                            <p style="margin: 0 0 1rem 0; color: var(--text-muted);">Drag and drop or click to upload</p>
-                            <p style="margin: 0; font-size: 0.8rem; color: #64748b;">Supported: PDF, TXT, PNG, JPEG</p>
-                            {{ field }}
-                            <style>
-                                /* Hide the ugly default file input and stretch it over the dashed box */
-                                input[type="file"] {
-                                    position: absolute;
-                                    top: 0; left: 0; width: 100%; height: 100%;
-                                    opacity: 0; cursor: pointer;
-                                }
-                            </style>
+                        <div id="doc-dropzone-wrapper" style="position: relative;">
+                            <!-- Default Upload Box -->
+                            <div id="doc-upload-prompt" style="border: 2px dashed var(--border); border-radius: var(--radius-md); padding: 2rem; text-align: center; background: var(--surface-hover); transition: all 0.3s ease; position: relative;" onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor='var(--border)'">
+                                <i class="fa-solid fa-cloud-arrow-up" style="font-size: 2.5rem; color: var(--primary); margin-bottom: 1rem;"></i>
+                                <p style="margin: 0 0 0.6rem 0; color: var(--text-main); font-weight: 600;">Drag and drop or click to upload</p>
+                                <p style="margin: 0; font-size: 0.82rem; color: var(--text-muted);">Supported: PDF, TXT, PNG, JPG, JPEG &bull; <strong>Max file size: 5 MB</strong></p>
+                                {{ field }}
+                            </div>
+
+                            <!-- Selected File Preview Card (Replaces old upload box once file is chosen) -->
+                            <div id="doc-selected-card" style="display: none; border: 1px solid rgba(16, 185, 129, 0.45); border-radius: var(--radius-md); padding: 1.25rem; background: rgba(16, 185, 129, 0.08);">
+                                <div style="display: flex; align-items: center; gap: 1rem;">
+                                    <div id="doc-file-preview-box" style="width: 52px; height: 52px; border-radius: 10px; background: rgba(16, 185, 129, 0.16); color: #34D399; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0; overflow: hidden;">
+                                        <i class="fa-solid fa-file-circle-check"></i>
+                                    </div>
+                                    <div style="flex: 1; min-width: 0;">
+                                        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                                            <span style="font-size: 0.72rem; text-transform: uppercase; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 999px; background: rgba(16, 185, 129, 0.2); color: #34D399;">Uploaded &amp; Ready</span>
+                                            <span id="doc-file-size" style="font-size: 0.8rem; color: var(--text-muted);"></span>
+                                        </div>
+                                        <div id="doc-file-name" style="font-weight: 600; color: var(--text-main); margin-top: 0.35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
+                                    </div>
+                                    <button type="button" id="doc-change-btn" class="btn btn-secondary" style="padding: 0.45rem 0.85rem; font-size: 0.82rem; flex-shrink: 0;">
+                                        Change
+                                    </button>
+                                </div>
+                            </div>
                         </div>
+
+                        <p id="doc-size-error" style="display: none; color: #F87171; font-size: 0.85rem; margin-top: 0.5rem; font-weight: 600;"></p>
+                        {% if field.help_text %}
+                            <small style="color: var(--text-muted); display: block; margin-top: 0.45rem; font-size: 0.8rem;">{{ field.help_text }}</small>
+                        {% endif %}
+
+                        <style>
+                            #doc-upload-prompt input[type="file"] {
+                                position: absolute;
+                                top: 0; left: 0; width: 100%; height: 100%;
+                                opacity: 0; cursor: pointer;
+                            }
+                        </style>
                     {% else %}
                         {{ field }}
                     {% endif %}
                     
                     {% if field.errors %}
-                        <div style="color: var(--danger); font-size: 0.85rem; margin-top: 0.25rem;">
+                        <div style="color: var(--danger); font-size: 0.85rem; margin-top: 0.35rem; font-weight: 600;">
                             {{ field.errors|striptags }}
                         </div>
                     {% endif %}
@@ -58,23 +84,36 @@
             {% endfor %}
 
             <div style="margin-top: 2rem;">
-                <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; font-size: 1.1rem; padding: 1rem;">
-                    <i class="fa-solid fa-microchip" style="margin-right: 0.5rem;"></i> Analyze Document
+                <button type="submit" id="doc-submit-btn" class="btn btn-primary" style="width: 100%; justify-content: center; font-size: 1.1rem; padding: 1rem;">
+                    <i class="fa-solid fa-microchip" style="margin-right: 0.5rem;"></i> {% if is_prescription %}Read Prescription{% else %}Analyze Document{% endif %}
                 </button>
             </div>
             <p style="text-align: center; font-size: 0.8rem; color: var(--text-muted); margin-top: 1rem;">
-                <i class="fas fa-shield-alt"></i> Your files are processed securely in memory and are <strong>not</strong> permanently stored on our servers.
+                <i class="fa-solid fa-shield-halved" style="color: var(--primary); margin-right: 0.3rem;"></i> Processed securely via MediSense Smart AI Model — files are <strong>not</strong> stored permanently.
             </p>
         </form>
     </div>
 
     <!-- AI Output Panel -->
     <div class="card" style="margin-bottom: 0; display: flex; flex-direction: column;">
-        <h3 class="card-title" style="margin-bottom: 1.5rem;">AI Interpretation</h3>
-        
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.5rem;">
+            <h3 class="card-title" style="margin: 0;">AI Interpretation</h3>
+            {% if analyzed_file_info %}
+                <span style="font-size: 0.78rem; padding: 0.25rem 0.65rem; border-radius: 999px; background: rgba(6, 182, 212, 0.14); color: var(--primary); border: 1px solid rgba(6, 182, 212, 0.3);">
+                    <i class="fa-solid fa-file-check" style="margin-right: 0.3rem;"></i> {{ analyzed_file_info.name }} ({{ analyzed_file_info.size_label }})
+                </span>
+            {% endif %}
+        </div>
+
+        <div id="doc-thinking-panel" style="display: none; flex-grow: 1; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--text-muted); background: var(--surface-hover); border-radius: var(--radius-md); border: 1px solid rgba(6, 182, 212, 0.35); padding: 2.5rem 1.5rem;">
+            <i class="fa-solid fa-spinner fa-spin" style="font-size: 2.5rem; color: var(--primary); margin-bottom: 1rem;"></i>
+            <h4 style="margin: 0 0 0.5rem 0; color: var(--text-main);">MediSense Document AI is thinking...</h4>
+            <p style="margin: 0; font-size: 0.92rem; max-width: 320px;">Extracting medical values and preparing a clear, structured explanation.</p>
+        </div>
+
+        <div id="doc-result-panel" style="display: flex; flex-direction: column; flex-grow: 1;">
         {% if result %}
             <div style="flex-grow: 1; overflow-y: auto; background: var(--surface-hover); border-radius: var(--radius-md); padding: 1.5rem; border: 1px solid var(--border);">
-                <!-- The markdown is rendered as safe HTML from the view -->
                 <div style="line-height: 1.6; font-size: 0.95rem; color: var(--text-main);" class="ai-response-content">
                     {{ result|safe }}
                 </div>
@@ -84,22 +123,115 @@
                 .ai-response-content h3:first-child { margin-top: 0; }
                 .ai-response-content ul { padding-left: 1.5rem; margin-bottom: 1rem; }
                 .ai-response-content li { margin-bottom: 0.4rem; }
-                .ai-response-content blockquote { border-left: 4px solid var(--warning); background: rgba(245, 158, 11, 0.1); padding: 1rem; margin: 0 0 1.5rem 0; border-radius: 4px; }
+                .ai-response-content blockquote { border-left: 4px solid var(--warning); background: rgba(245, 158, 11, 0.1); padding: 1rem; margin: 0 0 1.25rem 0; border-radius: 4px; }
                 .ai-response-content p { margin-bottom: 1rem; }
             </style>
         {% else %}
             <div style="flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--text-muted); background: var(--surface-hover); border-radius: var(--radius-md); border: 1px dashed var(--border); padding: 2rem;">
-                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 1rem; opacity: 0.5;">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                    <polyline points="14 2 14 8 20 8"></polyline>
-                    <line x1="16" y1="13" x2="8" y2="13"></line>
-                    <line x1="16" y1="17" x2="8" y2="17"></line>
-                    <polyline points="10 9 9 9 8 9"></polyline>
-                </svg>
+                <div style="width: 64px; height: 64px; border-radius: 50%; background: rgba(6, 182, 212, 0.12); display: flex; align-items: center; justify-content: center; margin-bottom: 1rem; color: var(--primary); font-size: 1.75rem;">
+                    <i class="fa-solid fa-file-medical"></i>
+                </div>
                 <h4 style="margin: 0 0 0.5rem 0; color: var(--text-main);">Awaiting Document</h4>
-                <p style="margin: 0; font-size: 0.9rem; max-width: 300px;">Upload a medical report, lab result, or prescription to instantly extract insights and explanations.</p>
+                <p style="margin: 0; font-size: 0.9rem; max-width: 300px;">Upload a medical report, lab result, or prescription (up to 5 MB) to extract insights and explanations.</p>
             </div>
         {% endif %}
+        </div>
     </div>
 </div>
+
+<script>
+    (function() {
+        const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+        const fileInput = document.getElementById('id_document_file');
+        const promptBox = document.getElementById('doc-upload-prompt');
+        const selectedCard = document.getElementById('doc-selected-card');
+        const fileNameEl = document.getElementById('doc-file-name');
+        const fileSizeEl = document.getElementById('doc-file-size');
+        const previewBox = document.getElementById('doc-file-preview-box');
+        const changeBtn = document.getElementById('doc-change-btn');
+        const sizeError = document.getElementById('doc-size-error');
+        const docForm = document.getElementById('doc-upload-form');
+        const submitBtn = document.getElementById('doc-submit-btn');
+
+        function formatBytes(bytes) {
+            if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+            return (bytes / 1024).toFixed(1) + ' KB';
+        }
+
+        function resetUploadUI() {
+            if (fileInput) fileInput.value = '';
+            if (selectedCard) selectedCard.style.display = 'none';
+            if (promptBox) promptBox.style.display = 'block';
+        }
+
+        if (fileInput) {
+            fileInput.addEventListener('change', function() {
+                if (sizeError) sizeError.style.display = 'none';
+                const file = fileInput.files && fileInput.files[0];
+                if (!file) {
+                    resetUploadUI();
+                    return;
+                }
+
+                if (file.size > MAX_BYTES) {
+                    if (sizeError) {
+                        sizeError.textContent = `File "${file.name}" (${formatBytes(file.size)}) exceeds the 5 MB maximum limit. Please choose a smaller file.`;
+                        sizeError.style.display = 'block';
+                    }
+                    resetUploadUI();
+                    return;
+                }
+
+                if (fileNameEl) fileNameEl.textContent = file.name;
+                if (fileSizeEl) fileSizeEl.textContent = formatBytes(file.size);
+
+                if (previewBox) {
+                    if (file.type && file.type.startsWith('image/')) {
+                        const reader = new FileReader();
+                        reader.onload = function(e) {
+                            previewBox.innerHTML = `<img src="${e.target.result}" alt="Preview" style="width:100%;height:100%;object-fit:cover;">`;
+                        };
+                        reader.readAsDataURL(file);
+                    } else if (file.name.toLowerCase().endsWith('.pdf')) {
+                        previewBox.innerHTML = '<i class="fa-solid fa-file-pdf"></i>';
+                    } else {
+                        previewBox.innerHTML = '<i class="fa-solid fa-file-lines"></i>';
+                    }
+                }
+
+                if (promptBox) promptBox.style.display = 'none';
+                if (selectedCard) selectedCard.style.display = 'block';
+            });
+        }
+
+        if (changeBtn && fileInput) {
+            changeBtn.addEventListener('click', function() {
+                resetUploadUI();
+                fileInput.click();
+            });
+        }
+
+        if (docForm) {
+            docForm.addEventListener('submit', function(e) {
+                const file = fileInput && fileInput.files && fileInput.files[0];
+                if (file && file.size > MAX_BYTES) {
+                    e.preventDefault();
+                    if (sizeError) {
+                        sizeError.textContent = 'File exceeds 5 MB limit.';
+                        sizeError.style.display = 'block';
+                    }
+                    return;
+                }
+                const thinking = document.getElementById('doc-thinking-panel');
+                const resultPanel = document.getElementById('doc-result-panel');
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i> MediSense AI is thinking...';
+                }
+                if (resultPanel) resultPanel.style.display = 'none';
+                if (thinking) thinking.style.display = 'flex';
+            });
+        }
+    })();
+</script>
 {% endblock %}

@@ -19,12 +19,12 @@ def ask_health_assistant(query, user_history_summary=""):
         model = genai.GenerativeModel('gemini-2.5-flash')
         
         prompt = f"""
-        You are 'MediSense Health Assistant', an empathetic and knowledgeable AI health assistant.
+        You are 'MediSense Health Assistant', an empathetic and knowledgeable AI health agent.
         
         IMPORTANT RULES:
-        1. Always state clearly that you are an AI and cannot provide a medical diagnosis or prescribe treatment.
+        1. Always make clear that you are an AI agent, not a doctor, and cannot provide a medical diagnosis or prescribe treatment.
         2. Give helpful, general health information and context.
-        3. Keep your answers concise, structured (use bullet points and bold text), and easy to read.
+        3. Keep your answers concise, structured (use bullet points and bold text), and easy to read. Avoid raw LaTeX/dollar signs.
         
         User's Past Prediction Context (if any):
         {user_history_summary if user_history_summary else "No previous medical prediction context provided."}
@@ -35,9 +35,17 @@ def ask_health_assistant(query, user_history_summary=""):
         
         response = model.generate_content(prompt)
         
-        disclaimer = "> **Disclaimer:** I am an AI, not a doctor. This information is for educational purposes and cannot replace professional medical advice. Always consult a healthcare provider for medical decisions.\n\n"
+        disclaimer = (
+            "> **MediSense AI Notice:** I am an AI health assistant, not a real doctor. "
+            "Because medical matters are sensitive, this response is for educational guidance only — "
+            "please consult a qualified healthcare professional.\n\n"
+        )
+        closing_reminder = (
+            "\n\n---\n"
+            "> **Consult a Real Doctor:** Always speak with a qualified physician before acting on AI-generated health guidance."
+        )
         
-        return disclaimer + response.text
+        return disclaimer + (response.text or "").strip() + closing_reminder
         
     except Exception as e:
         return f"**Error during analysis:** {str(e)}\n\nPlease try again later."

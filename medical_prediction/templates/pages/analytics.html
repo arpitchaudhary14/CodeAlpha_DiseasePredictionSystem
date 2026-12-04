@@ -263,7 +263,7 @@
             </div>
             <div>
                 <div class="stat-value">{{ highest_disease }}</div>
-                <div class="stat-desc">Highest Risk — <strong>{{ highest_risk_val|floatformat:1 }}%</strong> probability</div>
+                <div class="stat-desc">Highest Risk — <strong>{{ highest_risk_val|floatformat:2 }}%</strong> risk score</div>
             </div>
         </div>
 
@@ -273,7 +273,7 @@
             </div>
             <div>
                 <div class="stat-value">{{ lowest_disease }}</div>
-                <div class="stat-desc">Lowest Risk — <strong>{{ lowest_risk_val|floatformat:1 }}%</strong> probability</div>
+                <div class="stat-desc">Lowest Risk — <strong>{{ lowest_risk_val|floatformat:2 }}%</strong> risk score</div>
             </div>
         </div>
 
@@ -283,7 +283,7 @@
             </div>
             <div>
                 <div class="stat-value">{{ health_score }}/100</div>
-                <div class="stat-desc">Overall Health Score (higher is better)</div>
+                <div class="stat-desc">Overall Health Score across {{ tested_count }} assessed area{{ tested_count|pluralize }}</div>
             </div>
         </div>
 
@@ -294,7 +294,7 @@
             </div>
             <div>
                 <div class="stat-value">{{ trends|length }} Alert{{ trends|length|pluralize }}</div>
-                <div class="stat-desc">Significant risk changes detected across predictions</div>
+                <div class="stat-desc">Significant risk shifts (&ge;2%) detected across repeat tests</div>
             </div>
         </div>
         {% endif %}
@@ -305,19 +305,21 @@
 <div class="charts-grid">
     <!-- Radar Chart -->
     <div class="chart-card">
-        <h2>
+        <h2 style="margin-bottom: 0.35rem;">
             <i class="fa-solid fa-spider" style="color: #a78bfa;"></i>
             Risk Radar
         </h2>
+        <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0 0 1.25rem 0;">All 5 clinical areas shown (untested areas default to 0.00%).</p>
         <canvas id="radarChart" height="280"></canvas>
     </div>
 
     <!-- Trends Timeline -->
     <div class="chart-card">
-        <h2>
-            <i class="fa-solid fa-bell-ring" style="color: #fbbf24;"></i>
+        <h2 style="margin-bottom: 0.35rem;">
+            <i class="fa-solid fa-bell" style="color: #fbbf24;"></i>
             Recent Trend Alerts
         </h2>
+        <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0 0 1.25rem 0;">Tracks risk changes (&ge;2%) when you re-test the same condition.</p>
         {% if trends %}
             {% for t in trends %}
             <div class="trend-item">
@@ -331,7 +333,7 @@
                         {{ t.date|date:"M d, Y" }}
                         &nbsp;|&nbsp;
                         <span style="color: {% if t.status == 'worsened' %}#f87171{% else %}#34d399{% endif %};">
-                            {% if t.delta > 0 %}+{% endif %}{{ t.delta|floatformat:1 }}%
+                            {% if t.delta > 0 %}+{% endif %}{{ t.delta|floatformat:2 }}%
                         </span>
                     </div>
                 </div>
@@ -340,7 +342,7 @@
         {% else %}
             <div style="text-align: center; padding: 3rem 1rem; color: var(--text-muted);">
                 <i class="fa-solid fa-check-circle" style="font-size: 2rem; color: #34d399; margin-bottom: 1rem; display: block;"></i>
-                No significant changes detected yet. Keep logging predictions!
+                No major risk shifts detected yet. Run a follow-up check on any condition to compare trends.
             </div>
         {% endif %}
     </div>
@@ -348,10 +350,11 @@
 
 <!-- Line Chart: Risk Timeline -->
 <div class="chart-card line-chart-full">
-    <h2>
+    <h2 style="margin-bottom: 0.35rem;">
         <i class="fa-solid fa-chart-line" style="color: #06b6d4;"></i>
         Risk Progression Over Time
     </h2>
+    <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0 0 1.25rem 0;">Chronological disease risk progression across your {{ total_predictions }} logged assessment{{ total_predictions|pluralize }}.</p>
     <canvas id="lineChart" height="120"></canvas>
 </div>
 
@@ -359,6 +362,7 @@
     // ── Data from Django ──────────────────────────────────────────
     const radarLabels  = {{ radar_labels|safe }};
     const radarData    = {{ radar_data|safe }};
+    const radarTested  = {{ radar_tested|safe }};
     const lineLabels   = {{ line_labels|safe }};
     const lineDatasets = {{ line_datasets|safe }};
     const healthScore  = {{ health_score }};
@@ -431,7 +435,10 @@
                 legend: { display: false },
                 tooltip: {
                     callbacks: {
-                        label: ctx => ` ${ctx.raw.toFixed(1)}% risk`
+                        label: ctx => {
+                            const tested = radarTested[ctx.dataIndex];
+                            return tested ? ` ${Number(ctx.raw).toFixed(2)}% risk` : ` Not tested yet (0.00%)`;
+                        }
                     }
                 }
             }
@@ -453,6 +460,7 @@
             pointRadius: 4,
             pointHoverRadius: 7,
             tension: 0.35,
+            spanGaps: true,
             fill: false,
         };
     });
@@ -486,7 +494,7 @@
                 },
                 tooltip: {
                     callbacks: {
-                        label: ctx => ` ${ctx.dataset.label}: ${ctx.raw.toFixed(1)}%`
+                        label: ctx => ctx.raw === null ? ` ${ctx.dataset.label}: Not tested yet` : ` ${ctx.dataset.label}: ${Number(ctx.raw).toFixed(2)}%`
                     }
                 }
             }

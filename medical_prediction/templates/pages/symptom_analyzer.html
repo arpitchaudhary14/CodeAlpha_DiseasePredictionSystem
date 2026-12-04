@@ -16,7 +16,7 @@
     <div class="card" style="margin-bottom: 0;">
         <h3 class="card-title" style="margin-bottom: 1.5rem;">Symptom Details</h3>
         
-        <form method="POST">
+        <form method="POST" id="symptom-form">
             {% csrf_token %}
             
             {% if form.non_field_errors %}
@@ -38,12 +38,12 @@
             {% endfor %}
 
             <div style="margin-top: 2rem;">
-                <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; font-size: 1.1rem; padding: 1rem;">
-                    Analyze Symptoms
+                <button type="submit" id="symptom-submit-btn" class="btn btn-primary" style="width: 100%; justify-content: center; font-size: 1.1rem; padding: 1rem;">
+                    <i class="fa-solid fa-stethoscope" style="margin-right: 0.5rem;"></i> Analyze Symptoms
                 </button>
             </div>
             <p style="text-align: center; font-size: 0.8rem; color: var(--text-muted); margin-top: 1rem;">
-                <i class="fas fa-shield-alt"></i> Your data is processed securely via Google Gemini LLM.
+                <i class="fa-solid fa-shield-halved" style="color: var(--primary); margin-right: 0.3rem;"></i> Your data is processed securely via MediSense Smart AI Model.
             </p>
         </form>
     </div>
@@ -52,32 +52,54 @@
     <div class="card" style="margin-bottom: 0; display: flex; flex-direction: column;">
         <h3 class="card-title" style="margin-bottom: 1.5rem;">AI Analysis Report</h3>
         
+        <div id="symptom-thinking-panel" style="display: none; flex-grow: 1; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--text-muted); background: var(--surface-hover); border-radius: var(--radius-md); border: 1px solid rgba(6, 182, 212, 0.35); padding: 2.5rem 1.5rem;">
+            <i class="fa-solid fa-spinner fa-spin" style="font-size: 2.5rem; color: var(--primary); margin-bottom: 1rem;"></i>
+            <h4 style="margin: 0 0 0.5rem 0; color: var(--text-main);">MediSense AI Agent is thinking...</h4>
+            <p style="margin: 0; font-size: 0.92rem; max-width: 320px;">Evaluating your symptoms, duration, and severity to prepare structured guidance.</p>
+        </div>
+
+        <div id="symptom-result-panel" style="display: flex; flex-direction: column; flex-grow: 1;">
         {% if result %}
             <div style="flex-grow: 1; overflow-y: auto; background: var(--surface-hover); border-radius: var(--radius-md); padding: 1.5rem; border: 1px solid var(--border);">
-                <!-- The markdown is rendered as safe HTML from the view -->
                 <div style="line-height: 1.6; font-size: 0.95rem; color: var(--text-main);" class="ai-response-content">
                     {{ result|safe }}
                 </div>
             </div>
             <style>
-                /* Style the markdown output natively */
                 .ai-response-content h3 { color: var(--primary); margin-top: 1.5rem; margin-bottom: 0.5rem; font-size: 1.1rem; }
                 .ai-response-content h3:first-child { margin-top: 0; }
                 .ai-response-content ul { padding-left: 1.5rem; margin-bottom: 1rem; }
                 .ai-response-content li { margin-bottom: 0.4rem; }
-                .ai-response-content blockquote { border-left: 4px solid var(--warning); background: rgba(245, 158, 11, 0.1); padding: 1rem; margin: 0 0 1.5rem 0; border-radius: 4px; }
+                .ai-response-content blockquote { border-left: 4px solid var(--warning); background: rgba(245, 158, 11, 0.1); padding: 1rem; margin: 0 0 1.25rem 0; border-radius: 4px; }
                 .ai-response-content p { margin-bottom: 1rem; }
             </style>
         {% else %}
             <div style="flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--text-muted); background: var(--surface-hover); border-radius: var(--radius-md); border: 1px dashed var(--border); padding: 2rem;">
-                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 1rem; opacity: 0.5;">
-                    <path d="M12 2v20"></path>
-                    <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
-                </svg>
+                <div style="width: 64px; height: 64px; border-radius: 50%; background: rgba(6, 182, 212, 0.12); display: flex; align-items: center; justify-content: center; margin-bottom: 1rem; color: var(--primary); font-size: 1.75rem;">
+                    <i class="fa-solid fa-stethoscope"></i>
+                </div>
                 <h4 style="margin: 0 0 0.5rem 0; color: var(--text-main);">Awaiting Symptoms</h4>
                 <p style="margin: 0; font-size: 0.9rem; max-width: 300px;">Fill out the form on the left with your symptom details to generate an AI assessment.</p>
             </div>
         {% endif %}
+        </div>
     </div>
 </div>
+
+<script>
+    const symptomForm = document.getElementById('symptom-form');
+    if (symptomForm) {
+        symptomForm.addEventListener('submit', function() {
+            const btn = document.getElementById('symptom-submit-btn');
+            const thinking = document.getElementById('symptom-thinking-panel');
+            const resultPanel = document.getElementById('symptom-result-panel');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="margin-right: 0.5rem;"></i> MediSense AI Agent is thinking...';
+            }
+            if (resultPanel) resultPanel.style.display = 'none';
+            if (thinking) thinking.style.display = 'flex';
+        });
+    }
+</script>
 {% endblock %}

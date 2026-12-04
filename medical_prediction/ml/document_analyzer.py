@@ -23,8 +23,17 @@ def analyze_medical_document(file_bytes, mime_type, document_type):
         genai.configure(api_key=GEMINI_API_KEY)
         model = genai.GenerativeModel('gemini-2.5-flash')
         
-        # 1. Base Guardrails
-        base_disclaimer = "> **Disclaimer:** This is not a medical diagnosis and I cannot prescribe treatment. Please consult a qualified healthcare professional before making any medical decisions.\n\n"
+        # 1. Base Guardrails (Opening + Closing)
+        base_disclaimer = (
+            "> **MediSense AI Notice:** I am an AI medical document agent, not a real doctor. "
+            "Medical reports are sensitive — I cannot diagnose or prescribe treatment. "
+            "Please verify everything with a qualified healthcare professional.\n\n"
+        )
+        closing_reminder = (
+            "\n\n---\n"
+            "> **Consult a Real Doctor:** Because I am an AI agent, OCR or interpretation errors are possible. "
+            "Always confirm these findings and any medication/dosage instructions with a licensed doctor or pharmacist."
+        )
         
         # 2. Dynamic Prompt Construction
         if document_type == 'general_report':
@@ -127,13 +136,11 @@ def analyze_medical_document(file_bytes, mime_type, document_type):
             
         # 4. Generate Response
         response = model.generate_content(contents)
-        
-        # Append base disclaimer if it's not a prescription (prescription has custom notice)
-        final_text = response.text
-        if document_type != 'prescription':
-            final_text = base_disclaimer + final_text
-            
-        return final_text
+        final_text = (response.text or "").strip()
+
+        if document_type == 'prescription':
+            return base_disclaimer + final_text + closing_reminder
+        return base_disclaimer + final_text + closing_reminder
         
     except Exception as e:
         return f"**Error during analysis:** {str(e)}\n\nPlease ensure your API key is valid and the file is not corrupted."

@@ -23,13 +23,12 @@ def analyze_symptoms_with_llm(symptoms, duration, severity, additional_notes="")
         model = genai.GenerativeModel('gemini-2.5-flash')
         
         prompt = f"""
-You are an advanced medical AI Symptom Analyzer. Your goal is to analyze the user's symptoms and provide a highly structured, objective assessment.
+You are 'MediSense Smart AI Symptom Analyzer', a helpful medical information AI agent.
 
 IMPORTANT RULES:
-1. You MUST NOT claim to provide a definitive diagnosis.
-2. You MUST include this exact disclaimer at the very beginning of your response: 
-   "> **Disclaimer:** This is not a medical diagnosis. Please consult a qualified healthcare professional."
-3. Format your response clearly using Markdown headings.
+1. You MUST NOT claim to provide a definitive medical diagnosis or prescribe treatment.
+2. State clearly that you are an AI agent and cannot replace a real doctor.
+3. Format your response clearly using Markdown headings and bullet points (avoid raw LaTeX/dollar-sign math).
 
 Patient Input:
 - Symptoms: {symptoms}
@@ -37,9 +36,7 @@ Patient Input:
 - Severity: {severity}
 - Additional Notes: {additional_notes if additional_notes else "None provided."}
 
-Please output your analysis exactly in this format:
-
-> **Disclaimer:** This is not a medical diagnosis. Please consult a qualified healthcare professional.
+Please output your analysis using these exact Markdown headings:
 
 ### Possible Conditions
 (List 2-4 possible conditions based on the symptoms)
@@ -58,9 +55,20 @@ Please output your analysis exactly in this format:
 ### Emergency Warning Signs
 (List 2-3 severe symptoms that would require immediate emergency medical attention given the context.)
 """
-        
+
         response = model.generate_content(prompt)
-        return response.text
+        opening_disclaimer = (
+            "> **MediSense AI Notice:** I am an AI health agent, not a real doctor. "
+            "Because medical decisions are sensitive, please treat this as preliminary guidance "
+            "and consult a qualified healthcare professional.\n\n"
+        )
+        closing_reminder = (
+            "\n\n---\n"
+            "> **Consult a Real Doctor:** I am an AI assistant and cannot replace clinical examination. "
+            "Please consult a licensed doctor for an accurate diagnosis and safe treatment plan."
+        )
+        text = (response.text or "").strip()
+        return opening_disclaimer + text + closing_reminder
         
     except Exception as e:
         return f"**Error during analysis:** {str(e)}\n\nPlease ensure your API key is valid and you have internet connectivity."

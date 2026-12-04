@@ -186,6 +186,10 @@ def profile_view(request):
             form.save()
             messages.success(request, 'Profile updated successfully.')
             return redirect('profile')
+        else:
+            for errs in form.errors.values():
+                for err in errs:
+                    messages.error(request, err)
     else:
         form = UserProfileForm(instance=profile)
         
@@ -225,6 +229,35 @@ def delete_all_history_view(request):
         messages.success(request, 'All prediction history has been cleared.')
     return redirect('history')
 
+DISEASE_AUDIENCE = {
+    'diabetes': {
+        'badge': 'For Everyday Users & Doctors',
+        'tone': 'info',
+        'text': 'Built using lifestyle, age, and basic health indicators — ideal for everyday self-screening as well as clinical triage. Leave unfamiliar fields blank to use healthy baseline defaults.'
+    },
+    'heart': {
+        'badge': 'For Everyday Users & Doctors',
+        'tone': 'info',
+        'text': 'Uses general health, age, height/weight, sleep, and medical history questions suitable for everyday users and clinicians. Optional clinical fields can be skipped if unknown.'
+    },
+    'kidney': {
+        'badge': 'Best with Lab Report / Clinician Review',
+        'tone': 'warning',
+        'text': 'Uses blood & urine lab parameters (Creatinine, eGFR, Blood Urea, Hemoglobin). Everyday users can enter values from a lab report or summarize their report with Document AI first.'
+    },
+    'liver': {
+        'badge': 'Best with LFT Lab Report / Clinician Review',
+        'tone': 'warning',
+        'text': 'Requires Liver Function Test (LFT) numbers such as Bilirubin, SGPT/ALT, SGOT/AST, and Albumin. Best used alongside a blood lab report or by a clinician.'
+    },
+    'breast_cancer': {
+        'badge': 'For Medical Professionals / Pathology Reports Only',
+        'tone': 'danger',
+        'text': 'Requires precise cytology cell-nucleus measurements from a Fine Needle Aspirate (FNA) pathology report. Everyday patients without a biopsy lab report should not rely on baseline defaults.'
+    },
+}
+
+
 # --- Prediction Core Logic ---
 def _handle_prediction(request, FormClass, predict_func, disease_name, title, description):
     result = None
@@ -247,7 +280,7 @@ def _handle_prediction(request, FormClass, predict_func, disease_name, title, de
                 # Save to database
                 save_prediction_history(request.user, disease_name, result, feature_dict)
                 
-                messages.success(request, f'{title} Prediction completed successfully.')
+                messages.success(request, f'{title} completed successfully.')
             except Exception as e:
                 messages.error(request, f'Error during prediction: {str(e)}')
     else:
@@ -257,6 +290,8 @@ def _handle_prediction(request, FormClass, predict_func, disease_name, title, de
         'form': form,
         'title': title,
         'description': description,
+        'disease_name': disease_name,
+        'audience': DISEASE_AUDIENCE.get(disease_name, {}),
         'result': result
     }
     return render(request, 'pages/prediction.html', context)
@@ -332,7 +367,7 @@ def analyze_symptoms_view(request):
                 )
                 
                 # Render the markdown response to HTML for safe display
-                result = markdown.markdown(ai_response)
+                result = markdown.markdown(ai_response, extensions=['extra', 'nl2br'])
                 messages.success(request, 'Symptoms analyzed successfully.')
             except Exception as e:
                 messages.error(request, f'Error analyzing symptoms: {str(e)}')
@@ -352,6 +387,7 @@ def analyze_symptoms_view(request):
 @gemini_rate_limit(limit=5, timeout=1800)
 def document_analysis_view(request):
     result = None
+    analyzed_file_info = None
     if request.method == 'POST':
         form = DocumentUploadForm(request.POST, request.FILES)
         if form.is_valid():
@@ -361,14 +397,15 @@ def document_analysis_view(request):
             try:
                 # Read file into memory
                 file_bytes = uploaded_file.read()
-                mime_type = uploaded_file.content_type
+                mime_type = uploaded_file.content_type or 'application/octet-stream'
                 file_name = uploaded_file.name
+                file_size_kb = round(uploaded_file.size / 1024, 1)
+                analyzed_file_info = {
+                    'name': file_name,
+                    'size_label': f"{round(uploaded_file.size / (1024 * 1024), 2)} MB" if uploaded_file.size >= 1024 * 1024 else f"{file_size_kb} KB"
+                }
                 
-                # Gemini natively parses pdf, txt, png, jpeg.
-                # If it's a docx, we handle it if needed, else we rely on the prompt to error out if unsupported.
-                # (We restricted accept attributes in the form to .pdf,.txt,.png,.jpg,.jpeg)
-                
-                # Call LLM
+                # Call MediSense Smart AI
                 ai_response = analyze_medical_document(
                     file_bytes=file_bytes,
                     mime_type=mime_type,
@@ -384,7 +421,7 @@ def document_analysis_view(request):
                 )
                 
                 # Render markdown to safe HTML
-                result = markdown.markdown(ai_response)
+                result = markdown.markdown(ai_response, extensions=['extra', 'nl2br'])
                 messages.success(request, 'Document analyzed successfully.')
             except Exception as e:
                 messages.error(request, f'Error processing document: {str(e)}')
@@ -412,7 +449,9 @@ def document_analysis_view(request):
         'form': form,
         'title': title,
         'description': description,
-        'result': result
+        'result': result,
+        'analyzed_file_info': analyzed_file_info,
+        'is_prescription': effective_doc_type == 'prescription',
     }
     return render(request, 'pages/document_analyzer.html', context)
 
@@ -433,9 +472,9 @@ def health_assistant_view(request):
                 if recent_history.exists():
                     context_str = "User's Recent Medical Predictions:\n"
                     for h in recent_history:
-                        context_str += f"- {h.disease.title()} Risk: {h.probability*100:.1f}%\n"
+                        context_str += f"- {h.disease.replace('_', ' ').title()}: {h.display_label} ({h.probability_percent:.2f}% confidence)\n"
                 
-                # Call LLM
+                # Call MediSense Smart AI
                 ai_response = ask_health_assistant(user_query, context_str)
                 
                 # Save History
@@ -446,7 +485,7 @@ def health_assistant_view(request):
                 )
                 
                 # Render markdown to HTML
-                result = markdown.markdown(ai_response)
+                result = markdown.markdown(ai_response, extensions=['extra', 'nl2br'])
                 messages.success(request, 'Assistant responded successfully.')
             except Exception as e:
                 messages.error(request, f'Error from assistant: {str(e)}')
@@ -465,15 +504,43 @@ def health_assistant_view(request):
 import json
 from collections import defaultdict
 
+def _extract_risk_probability(record):
+    """
+    Convert a PredictionHistory record into an accurate disease-risk float in [0.0, 1.0],
+    handling both legacy rows and new confidence-based rows (including Benign / No Disease).
+    """
+    prob = float(record.probability or 0.0)
+    if prob > 1.0:
+        prob = prob / 100.0
+    prob = max(0.0, min(1.0, prob))
+    lbl = (record.label or '').strip().lower()
+
+    safe_labels = {'negative', 'low risk', 'no disease', 'benign'}
+    if lbl in safe_labels:
+        return round(1.0 - prob if prob > 0.5 else prob, 4)
+    if lbl == 'moderate risk':
+        return round(min(0.65, max(0.35, prob * 0.65)), 4)
+    return round(prob, 4)
+
+
 @login_required
 def analytics_dashboard_view(request):
-    histories = PredictionHistory.objects.filter(user=request.user).order_by('created_at')
+    histories = list(PredictionHistory.objects.filter(user=request.user).order_by('created_at'))
     
-    if not histories.exists():
+    if not histories:
         messages.info(request, "Not enough prediction data to generate analytics. Please take some risk assessments first.")
         return redirect('dashboard')
 
-    # 1. Aggregate Data
+    all_diseases = ['diabetes', 'heart', 'kidney', 'liver', 'breast_cancer']
+    disease_labels_map = {
+        'diabetes': 'Diabetes',
+        'heart': 'Heart Disease',
+        'kidney': 'Kidney Disease',
+        'liver': 'Liver Disease',
+        'breast_cancer': 'Breast Cancer',
+    }
+
+    # 1. Aggregate Risk & Trends per disease
     disease_map = defaultdict(list)
     for h in histories:
         disease_map[h.disease].append(h)
@@ -483,75 +550,80 @@ def analytics_dashboard_view(request):
     
     for disease, records in disease_map.items():
         latest_record = records[-1]
-        latest_risks[disease] = latest_record.probability
+        latest_risk = _extract_risk_probability(latest_record)
+        latest_risks[disease] = latest_risk
         
-        # Calculate Trend
         if len(records) > 1:
             prev_record = records[-2]
-            delta = latest_record.probability - prev_record.probability
-            if abs(delta) > 0.05: # Only log significant changes > 5%
+            prev_risk = _extract_risk_probability(prev_record)
+            delta = latest_risk - prev_risk
+            if abs(delta) >= 0.02: # Log meaningful risk shifts >= 2%
                 status = "worsened" if delta > 0 else "improved"
                 trends.append({
-                    'disease': disease.replace('_', ' ').title(),
+                    'disease': disease_labels_map.get(disease, disease.replace('_', ' ').title()),
                     'date': latest_record.created_at,
-                    'delta': delta * 100,
+                    'delta': round(delta * 100, 2),
                     'status': status,
-                    'message': f"{disease.replace('_', ' ').title()} risk {status} by {abs(delta*100):.1f}%"
+                    'message': f"{disease_labels_map.get(disease, disease.replace('_', ' ').title())} risk {status} by {abs(delta * 100):.2f}%"
                 })
 
-    # Sort trends chronologically descending
     trends.sort(key=lambda x: x['date'], reverse=True)
     
-    # 2. Overall Health Score (100 - average risk)
+    # 2. Overall Health Score (100 - average risk across tested diseases)
     if latest_risks:
         avg_risk = sum(latest_risks.values()) / len(latest_risks)
-        health_score = int(100 - (avg_risk * 100))
+        health_score = max(0, min(100, int(round(100 - (avg_risk * 100)))))
     else:
         health_score = 100
         
-    # 3. Highest/Lowest Risk
+    # 3. Highest / Lowest Risk among tested diseases
     highest_disease = max(latest_risks, key=latest_risks.get) if latest_risks else None
     lowest_disease = min(latest_risks, key=latest_risks.get) if latest_risks else None
 
-    # 4. Timeline Data for Chart.js
-    # We will build a unified timeline chart showing all diseases over time
-    chart_labels = []
-    chart_datasets = {
-        'diabetes': [], 'heart': [], 'kidney': [], 'liver': [], 'breast_cancer': []
-    }
-    
-    # Extract unique dates formatted as YYYY-MM-DD
-    unique_dates = []
-    for h in histories:
-        date_str = h.created_at.strftime('%Y-%m-%d')
-        if date_str not in unique_dates:
-            unique_dates.append(date_str)
-            
-    chart_labels = unique_dates
-    
-    # For each date and each disease, find the max probability on that date (or carry over previous if missing)
-    current_state = {d: 0.0 for d in chart_datasets.keys()}
-    for date_str in chart_labels:
-        # Find all records on this date
-        day_records = [h for h in histories if h.created_at.strftime('%Y-%m-%d') == date_str]
-        for h in day_records:
+    # 4. Radar Chart: always include all 5 diseases so radar polygon never collapses
+    radar_labels = [disease_labels_map[d] for d in all_diseases]
+    radar_data = [round(latest_risks.get(d, 0.0) * 100, 2) for d in all_diseases]
+    radar_tested = [d in latest_risks for d in all_diseases]
+
+    # 5. Progression Line Chart: plot chronologically across events (or daily if >= 3 unique dates)
+    unique_dates = sorted({h.created_at.strftime('%Y-%m-%d') for h in histories})
+    tested_diseases = [d for d in all_diseases if d in disease_map]
+    chart_datasets = {d: [] for d in tested_diseases}
+
+    if len(unique_dates) >= 3:
+        chart_labels = unique_dates
+        current_state = {d: None for d in tested_diseases}
+        for date_str in unique_dates:
+            day_records = [h for h in histories if h.created_at.strftime('%Y-%m-%d') == date_str]
+            for h in day_records:
+                if h.disease in current_state:
+                    current_state[h.disease] = round(_extract_risk_probability(h) * 100, 2)
+            for d in tested_diseases:
+                chart_datasets[d].append(current_state[d])
+    else:
+        # Same-day or few-days testing: plot each assessment step so user sees progression immediately
+        chart_labels = []
+        current_state = {d: None for d in tested_diseases}
+        for idx, h in enumerate(histories, start=1):
+            chart_labels.append(f"#{idx} ({h.created_at.strftime('%b %d, %H:%M')})")
             if h.disease in current_state:
-                current_state[h.disease] = h.probability
-                
-        # Append state to datasets
-        for d in chart_datasets.keys():
-            chart_datasets[d].append(current_state[d] * 100) # Convert to percentage
+                current_state[h.disease] = round(_extract_risk_probability(h) * 100, 2)
+            for d in tested_diseases:
+                chart_datasets[d].append(current_state[d])
 
     context = {
         'health_score': health_score,
-        'highest_disease': highest_disease.replace('_', ' ').title() if highest_disease else "None",
-        'highest_risk_val': (latest_risks.get(highest_disease, 0) * 100) if highest_disease else 0,
-        'lowest_disease': lowest_disease.replace('_', ' ').title() if lowest_disease else "None",
-        'lowest_risk_val': (latest_risks.get(lowest_disease, 0) * 100) if lowest_disease else 0,
-        'trends': trends[:5], # Top 5 recent trends
-        'radar_labels': json.dumps([d.replace('_', ' ').title() for d in latest_risks.keys()]),
-        'radar_data': json.dumps([v * 100 for v in latest_risks.values()]),
+        'total_predictions': len(histories),
+        'tested_count': len(latest_risks),
+        'highest_disease': disease_labels_map.get(highest_disease, highest_disease.replace('_', ' ').title()) if highest_disease else "None",
+        'highest_risk_val': round(latest_risks.get(highest_disease, 0) * 100, 2) if highest_disease else 0.0,
+        'lowest_disease': disease_labels_map.get(lowest_disease, lowest_disease.replace('_', ' ').title()) if lowest_disease else "None",
+        'lowest_risk_val': round(latest_risks.get(lowest_disease, 0) * 100, 2) if lowest_disease else 0.0,
+        'trends': trends[:5],
+        'radar_labels': json.dumps(radar_labels),
+        'radar_data': json.dumps(radar_data),
+        'radar_tested': json.dumps(radar_tested),
         'line_labels': json.dumps(chart_labels),
-        'line_datasets': json.dumps(chart_datasets)
+        'line_datasets': json.dumps(chart_datasets),
     }
     return render(request, 'pages/analytics.html', context)

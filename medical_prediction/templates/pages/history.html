@@ -56,18 +56,18 @@
                         {% if record.disease == 'breast_cancer' %}<i class="fa-solid fa-dna" style="color: var(--primary); width: 20px;"></i> Breast Cancer{% endif %}
                     </td>
                     <td>
-                        {% if record.prediction == 1 or record.label == 'Malignant' or record.prediction == 0 and record.label != 'Low Risk' and record.label != 'Benign' %}
-                            <span class="badge badge-danger">{{ record.label }}</span>
+                        {% if record.is_high_risk %}
+                            <span class="badge badge-danger">{{ record.display_label }}</span>
                         {% else %}
-                            <span class="badge badge-success">{{ record.label }}</span>
+                            <span class="badge badge-success">{{ record.display_label }}</span>
                         {% endif %}
                     </td>
                     <td>
                         <div style="display: flex; align-items: center; gap: 0.5rem;">
-                            <div style="width: 60px; height: 6px; background-color: #E5E7EB; border-radius: 3px; overflow: hidden;">
-                                <div style="height: 100%; width: {% widthratio record.probability 1 100 %}%; background-color: var(--primary);"></div>
+                            <div style="width: 70px; height: 6px; background-color: rgba(255,255,255,0.12); border-radius: 3px; overflow: hidden;">
+                                <div style="height: 100%; width: {{ record.probability_percent }}%; background-color: var(--primary);"></div>
                             </div>
-                            <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600;">{{ record.probability|floatformat:4 }}</span>
+                            <span style="font-size: 0.85rem; color: var(--text-main); font-weight: 600; font-variant-numeric: tabular-nums;">{{ record.probability_percent|floatformat:2 }}%</span>
                         </div>
                     </td>
                     <td style="color: var(--text-muted); font-size: 0.9em;">
